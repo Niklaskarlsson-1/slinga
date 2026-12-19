@@ -104,15 +104,18 @@ npm run geo:build   # bygger om vägnätet ur rådata (hämtas med npm run fetch
 
 ## Driftsättning på Render
 
-`render.yaml` beskriver en gratis webbtjänst och en gratis Postgres-databas i Frankfurt. Skapa en ny Blueprint i Render från repot; resten sker automatiskt:
+[`render.yaml`](render.yaml) beskriver en gratis webbtjänst i Frankfurt. Databasen ligger hos [Neon](https://neon.tech) (gratis Postgres i AWS Frankfurt som inte raderas).
+
+1. Skapa en databas hos Neon och kopiera den **direkta** anslutningsadressen, alltså den utan `-pooler` i värdnamnet. Realtiden bygger på Postgres `LISTEN`, som inte fungerar genom poolern.
+2. Skapa en ny Blueprint i Render från repot och klistra in adressen som `DATABASE_URL`.
+
+Resten sker automatiskt:
 
 - **Bygget** kör `npm ci && npm run build`.
 - **Starten** sköts av [`scripts/render-start.sh`](scripts/render-start.sh): den migrerar och seedar databasen, kör workern (optimering och simulator i en process) i bakgrunden och startar Next. Gratisnivån har ingen separat bakgrunds-worker och bara 512 MB minne, så allt körs i samma tjänst utan npm- eller concurrently-processer emellan.
-- **Foton** sparas i databasen, eftersom Render inte har någon S3-tjänst.
+- **Foton** sparas i databasen, eftersom det inte behövs någon S3-tjänst för en demo.
 
-Att tänka på med gratisnivån:
-- Tjänsten somnar efter 15 minuter utan besök, och det tar ungefär en minut att vakna. Demoklockan har gått vidare under tiden, och bilarna hoppar fram till rätt läge.
-- Gratisdatabasen slutar fungera 30 dagar efter att den skapats och raderas 14 dagar senare. Skapa då en ny databas och koppla den till tjänsten; den fylls med demodata vid nästa start.
+Gratistjänsten somnar efter 15 minuter utan besök, och det tar ungefär en minut att vakna. Demoklockan har gått vidare under tiden, och bilarna hoppar fram till rätt läge.
 
 ## Struktur
 
