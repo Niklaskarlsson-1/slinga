@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Samma Docker-tjänster som lokalt: Postgres och S3 (SeaweedFS).
+      - name: Starta tjänster och förbered databasen
+        run: |
+          cp .env.example .env
+          npm run setup
+
+      - name: Lint och typer
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Enhetstester
+        run: npm test
+
+      - name: Bygg
+        run: npm run build
+
+      - name: Installera Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: End-to-end-tester
+        run: npm run test:e2e
+        env:
+          CI: true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7

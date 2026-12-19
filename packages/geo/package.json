@@ -1,0 +1,13 @@
+{
+  "name": "@slinga/geo",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "fetch": "tsx scripts/fetch-osm.ts",
+    "build-graph": "tsx scripts/build-graph.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

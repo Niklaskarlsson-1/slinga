@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DISPATCHER
+  DRIVER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  phone        String?
+  role         Role
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  sessions Session[]
+  routes   Route[]
+}
+
+model Session {
+  /// sha256 av tokenen i cookien
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Depot {
+  id       String    @id @default(cuid())
+  name     String
+  address  String
+  lat      Float
+  lon      Float
+  vehicles Vehicle[]
+}
+
+model Vehicle {
+  id           String     @id @default(cuid())
+  name         String
+  registration String     @unique
+  /// Hur många kolli bilen rymmer.
+  capacity     Int
+  /// Färgen bilen och dess rutt har på kartan.
+  color        String
+  depotId      String
+  depot        Depot      @relation(fields: [depotId], references: [id])
+  routes       Route[]
+  positions    Position[]
+}
+
+enum OrderStatus {
+  NEW
+  PLANNED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  /// Löpnummer som visas för kunden, t.ex. 1042.
+  number         Int         @unique @default(autoincrement())
+  /// Leveransdagen, som datum utan tid (YYYY-MM-DD i svensk tid).
+  date           String
+  customerName   String
+  customerPhone  String?
+  address        String
+  lat            Float
+  lon            Float
+  parcels        Int         @default(1)
+  serviceMinutes Int         @default(4)
+  windowStart    DateTime
+  windowEnd      DateTime
+  note           String?
+  status         OrderStatus @default(NEW)
+  /// Hemlig del av spårningslänken som kunden får.
+  trackingToken  String      @unique
+  createdAt      DateTime    @default(now())
+  stops          Stop[]
+
+  @@index([date, status])
+}
+
+enum PlanStatus {
+  QUEUED
+  OPTIMIZING
+  READY
+  PUBLISHED
+  FAILED
+  ARCHIVED
+}
+
+/// En körplan för en dag. Optimeringen körs av workern; planen publiceras sedan till förarna.
+model Plan {
+  id           String     @id @default(cuid())
+  date         String
+  status       PlanStatus @default(QUEUED)
+  /// Hur länge optimeringen fick hålla på, i sekunder.
+  timeLimit    Int        @default(10)
+  /// Förarnas arbetspass, i sekunder efter midnatt.
+  shiftStart   Int        @default(28800)
+  shiftEnd     Int        @default(61200)
+  createdAt    DateTime   @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  publishedAt  DateTime?
+  /// Iterationer, kostnad och bästa kostnad över tid.
+  stats        Json?
+  error        String?
+  /// Order som inte fick plats i någon rutt.
+  unassigned   String[]
+  routes       Route[]
+
+  @@index([date, status])
+}
+
+enum RouteStatus {
+  PLANNED
+  STARTED
+  DONE
+}
+
+model Route {
+  id           String      @id @default(cuid())
+  planId       String
+  plan         Plan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  vehicleId    String
+  vehicle      Vehicle     @relation(fields: [vehicleId], references: [id])
+  driverId     String?
+  driver       User?       @relation(fields: [driverId], references: [id])
+  departure    DateTime
+  returnAt     DateTime
+  driveSeconds Int
+  meters       Int
+  /// Sista sträckan, från sista stoppet tillbaka till depån, som [lon, lat].
+  returnGeometry Json
+  status       RouteStatus @default(PLANNED)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  stops        Stop[]
+  positions    Position[]
+
+  @@index([planId])
+  @@index([driverId, status])
+}
+
+enum StopStatus {
+  PENDING
+  ARRIVED
+  DELIVERED
+  FAILED
+}
+
+model Stop {
+  id            String     @id @default(cuid())
+  routeId       String
+  route         Route      @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  orderId       String
+  order         Order      @relation(fields: [orderId], references: [id])
+  sequence      Int
+  /// Planerad tid enligt optimeringen.
+  plannedArrival DateTime
+  /// Uppdateras under dagen när bilen ligger före eller efter.
+  eta           DateTime
+  /// Sträckan hit från föregående stopp (eller depån).
+  legSeconds    Int
+  legMeters     Int
+  legGeometry   Json
+  /// Gatunamn längs sträckan, för förarens vägbeskrivning.
+  legSteps      Json
+  status        StopStatus @default(PENDING)
+  arrivedAt     DateTime?
+  completedAt   DateTime?
+  photoKey      String?
+  receivedBy    String?
+  failureReason String?
+  driverNote    String?
+
+  @@unique([routeId, sequence])
+  @@index([orderId])
+}
+
+model Position {
+  id         BigInt   @id @default(autoincrement())
+  vehicleId  String
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  routeId    String?
+  route      Route?   @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  lat        Float
+  lon        Float
+  /// Färdriktning i grader och fart i km/h, om de är kända.
+  heading    Float?
+  speed      Float?
+  recordedAt DateTime
+
+  @@index([vehicleId, recordedAt])
+}
+
+/// Händelser från förarappen. Appen skapar id:t själv, så att samma händelse kan
+/// skickas flera gånger (t.ex. efter att ha varit offline) utan att räknas två gånger.
+model DriverEvent {
+  id         String   @id
+  routeId    String
+  stopId     String?
+  type       String
+  payload    Json
+  occurredAt DateTime
+  receivedAt DateTime @default(now())
+
+  @@index([routeId])
+}
+
+/// Demoläget: en klocka som går fortare än den riktiga, så att en hel
+/// leveransdag kan visas när som helst på dygnet. Finns bara en rad.
+model DemoClock {
+  id        Int      @id @default(1)
+  date      String
+  /// Riktig tidpunkt då den simulerade dagen startade.
+  startedAt DateTime
+  /// Simulerad tid vid start, i sekunder efter midnatt.
+  simStart  Int
+  /// Hur många gånger fortare än verkligheten klockan går.
+  speed     Float
+}

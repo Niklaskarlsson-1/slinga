@@ -1,0 +1,12 @@
+{
+  "name": "@slinga/optimizer",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "bench": "tsx scripts/bench.ts"
+  }
+}

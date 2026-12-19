@@ -1,0 +1,16 @@
+{
+  "name": "@slinga/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "dotenv -e ../../.env -- concurrently -k -n jobb,sim -c yellow,cyan \"tsx watch src/jobs.ts\" \"tsx watch src/simulator.ts\"",
+    "start": "concurrently -k -n jobb,sim -c yellow,cyan \"tsx src/jobs.ts\" \"tsx src/simulator.ts\"",
+    "jobs": "dotenv -e ../../.env -- tsx src/jobs.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@slinga/db": "*",
+    "@slinga/geo": "*",
+    "@slinga/optimizer": "*"
+  }
+}

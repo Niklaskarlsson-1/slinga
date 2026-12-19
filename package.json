@@ -1,0 +1,35 @@
+{
+  "name": "slinga",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "services": "docker compose up -d --wait",
+    "services:stop": "docker compose stop",
+    "setup": "npm run services && npm run db:migrate && npm run db:seed",
+    "dev": "concurrently -k -n web,worker -c magenta,yellow \"npm run dev -w @slinga/web\" \"npm run dev -w @slinga/worker\"",
+    "build": "npm run build -w @slinga/web",
+    "lint": "npm run lint -w @slinga/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:e2e": "npm run test:e2e -w @slinga/web",
+    "geo:build": "npm run build-graph -w @slinga/geo",
+    "db:migrate": "npm run migrate -w @slinga/db",
+    "db:seed": "npm run seed -w @slinga/db",
+    "postinstall": "npm run generate -w @slinga/db"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "concurrently": "^10.1.0",
+    "dotenv-cli": "^11.1.0",
+    "tsx": "4.23.15",
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
