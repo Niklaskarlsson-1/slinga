@@ -6,7 +6,8 @@
     "dev": "dotenv -e ../../.env -- concurrently -k -n jobb,sim -c yellow,cyan \"tsx watch src/jobs.ts\" \"tsx watch src/simulator.ts\"",
     "start": "concurrently -k -n jobb,sim -c yellow,cyan \"tsx src/jobs.ts\" \"tsx src/simulator.ts\"",
     "jobs": "dotenv -e ../../.env -- tsx src/jobs.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start:one": "node --import tsx src/main.ts"
   },
   "dependencies": {
     "@slinga/db": "*",

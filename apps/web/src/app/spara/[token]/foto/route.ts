@@ -1,5 +1,5 @@
 import { prisma } from '@slinga/db';
-import { fileUrl } from '@slinga/db/storage';
+import { fileResponse } from '@slinga/db/storage';
 
 /** Leveransfotot för kunden. Spårningslänken är nyckeln, precis som för sidan. */
 export async function GET(_request: Request, ctx: RouteContext<'/spara/[token]/foto'>) {
@@ -9,5 +9,5 @@ export async function GET(_request: Request, ctx: RouteContext<'/spara/[token]/f
     select: { photoKey: true },
   });
   if (!stop?.photoKey) return new Response('Inget foto', { status: 404 });
-  return Response.redirect(await fileUrl(stop.photoKey, 300), 302);
+  return fileResponse(stop.photoKey);
 }

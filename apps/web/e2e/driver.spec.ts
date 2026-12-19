@@ -5,12 +5,19 @@ import { expectAccessible, logIn } from './helpers';
 test('föraren levererar och kunden ser det', async ({ page, browser }) => {
   await logIn(page, 'forare');
   const start = page.getByRole('button', { name: 'Starta rutten' });
+  const title = page.locator('#current-title');
+  // Sidan strömmas in; vänta tills antingen startkortet eller första stoppet syns.
+  await expect(start.or(title)).toBeVisible();
   if (await start.isVisible()) {
     await expectAccessible(page);
-    await start.click();
+    // Ett klick innan sidan hydrerats gör ingenting, så klicka tills rutten startat.
+    // Att starta två gånger är ofarligt: händelsen ignoreras när rutten redan kör.
+    await expect(async () => {
+      if (await start.isVisible()) await start.click();
+      await expect(title).toBeVisible({ timeout: 2000 });
+    }).toPass();
   }
-
-  await expect(page.locator('#current-title')).toBeVisible();
+  await expect(title).toBeVisible();
   const address = (await page.locator('#current-title').textContent())!;
   const counter = page.getByText(/\d+\/\d+ klara/);
   const before = Number((await counter.textContent())!.match(/(\d+)\//)![1]);

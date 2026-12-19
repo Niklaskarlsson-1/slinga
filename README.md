@@ -63,7 +63,7 @@ VRPTW (fordonsruttning med tidsfönster och kapacitet) löses med ALNS:
 | `apps/worker` jobb | Tar optimeringar från kön med `FOR UPDATE SKIP LOCKED` (flera workers går bra) och räknar om tider för bilar som blivit sena |
 | `apps/worker` sim | Demoläget: kör alla bilar utom Bil 1 längs sina rutter, med lite slumpmässig trafik och ibland en kund som inte är hemma |
 | Postgres 17 | All data, och kanalen för realtid |
-| SeaweedFS | S3-kompatibel lagring för leveransfoton |
+| SeaweedFS | S3-kompatibel lagring för leveransfoton. Utan `S3_ENDPOINT` sparas fotona i Postgres i stället |
 
 Optimeringen körs i en egen process eftersom den låser processorn i flera sekunder. I samma process som simulatorn skulle bilarna annars stå still på kartan medan den pågår.
 
@@ -102,6 +102,18 @@ npm run build
 npm run geo:build   # bygger om vägnätet ur rådata (hämtas med npm run fetch -w @slinga/geo)
 ```
 
+## Driftsättning på Render
+
+`render.yaml` beskriver en gratis webbtjänst och en gratis Postgres-databas i Frankfurt. Skapa en ny Blueprint i Render från repot; resten sker automatiskt:
+
+- **Bygget** kör `npm ci && npm run build`.
+- **Starten** sköts av [`scripts/render-start.sh`](scripts/render-start.sh): den migrerar och seedar databasen, kör workern (optimering och simulator i en process) i bakgrunden och startar Next. Gratisnivån har ingen separat bakgrunds-worker och bara 512 MB minne, så allt körs i samma tjänst utan npm- eller concurrently-processer emellan.
+- **Foton** sparas i databasen, eftersom Render inte har någon S3-tjänst.
+
+Att tänka på med gratisnivån:
+- Tjänsten somnar efter 15 minuter utan besök, och det tar ungefär en minut att vakna. Demoklockan har gått vidare under tiden, och bilarna hoppar fram till rätt läge.
+- Gratisdatabasen slutar fungera 30 dagar efter att den skapats och raderas 14 dagar senare. Skapa då en ny databas och koppla den till tjänsten; den fylls med demodata vid nästa start.
+
 ## Struktur
 
 ```
@@ -119,7 +131,6 @@ packages/
 - Endast Göteborgsområdet: vägnätet täcker 57,62–57,79° N, 11,82–12,10° E.
 - Restiderna tar inte hänsyn till rusningstrafik.
 - En order som läggs till efter att bilarna kört iväg kommer med först i nästa plan. Det finns ingen omplanering mitt under dagen.
-- Projektet körs lokalt och är inte publicerat.
 
 ## Data och licenser
 

@@ -233,3 +233,11 @@ model DemoClock {
   /// Hur många gånger fortare än verkligheten klockan går.
   speed     Float
 }
+
+/// Leveransfoton när ingen S3-tjänst är konfigurerad (t.ex. på Renders gratisnivå).
+model Photo {
+  key         String   @id
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+}
